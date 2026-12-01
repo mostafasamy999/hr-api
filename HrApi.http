@@ -4,6 +4,9 @@
 ### List (filter + paging)
 GET {{HrApi_HostAddress}}/api/employees?department=mobile&page=1&pageSize=10
 
+### Bad paging -> 400
+GET {{HrApi_HostAddress}}/api/employees?page=0
+
 ### Search by name
 GET {{HrApi_HostAddress}}/api/employees?search=a&pageSize=2
 
@@ -105,48 +108,3 @@ DELETE {{HrApi_HostAddress}}/api/departments/3
 
 ### Delete an empty department -> 204 (create "Design" first, it gets id 4)
 DELETE {{HrApi_HostAddress}}/api/departments/4
-
-### ================= MINIMAL API (same endpoints, /api/minimal/...) =================
-
-### Ping (one-line endpoint)
-GET {{HrApi_HostAddress}}/ping
-
-### List
-GET {{HrApi_HostAddress}}/api/minimal/employees?department=mobile&pageSize=1
-
-### Bad paging -> 400
-GET {{HrApi_HostAddress}}/api/minimal/employees?page=0
-
-### Get one
-GET {{HrApi_HostAddress}}/api/minimal/employees/1
-
-### Create -> 201
-POST {{HrApi_HostAddress}}/api/minimal/employees
-Content-Type: application/json
-
-{ "name": "Mona", "email": "mona@corp.com", "department": "Design", "salary": 14000 }
-
-### Create invalid -> 400 (AddValidation)
-POST {{HrApi_HostAddress}}/api/minimal/employees
-Content-Type: application/json
-
-{ "name": "M", "email": "not-an-email", "department": "", "salary": 5 }
-
-### Update
-PUT {{HrApi_HostAddress}}/api/minimal/employees/2
-Content-Type: application/json
-
-{ "name": "Sara Ahmed", "department": "HR", "salary": 13000 }
-
-### Promote
-POST {{HrApi_HostAddress}}/api/minimal/employees/1/promote
-Content-Type: application/json
-
-{ "raisePercent": 10 }
-
-### Delete -> 204
-DELETE {{HrApi_HostAddress}}/api/minimal/employees/3
-
-### Binding sources
-GET {{HrApi_HostAddress}}/api/minimal/employees/whoami?lang=ar
-X-Client-Version: 2.4.1

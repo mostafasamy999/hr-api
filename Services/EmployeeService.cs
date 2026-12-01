@@ -81,7 +81,7 @@ public class InMemoryEmployeeService(HrDataStore store) : IEmployeeService
 
     // BUSINESS RULE: lives here, not in an attribute. [Range(1, 100)] on the DTO only checks
     // the SHAPE of the input ("is it a sane percent?"). "Max 50%" is a company policy: it can
-    // change, depend on role or data, and must hold for every caller (controller, minimal API, tests).
+    // change, depend on role or data, and must hold for every caller (controller, tests).
     public const int MaxRaisePercent = 50;
 
     public Task<PromoteResult> PromoteAsync(int id, PromoteRequest r, CancellationToken ct)

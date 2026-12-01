@@ -1,14 +1,13 @@
 # HrApi — How to Use the APIs
 
 A small HR (employees) API built with **ASP.NET Core / .NET 10**.
-The same Employees API is written **twice** so you can compare the two styles:
+All endpoints use **controllers**:
 
-| Style | Base URL | Code |
+| Resource | Base URL | Code |
 |---|---|---|
-| Controllers | `/api/employees` | [Controllers/EmployeesController.cs](Controllers/EmployeesController.cs) |
-| Minimal API | `/api/minimal/employees` | [Endpoints/EmployeeEndpoints.cs](Endpoints/EmployeeEndpoints.cs) |
+| Employees | `/api/employees` | [Controllers/EmployeesController.cs](Controllers/EmployeesController.cs) |
+| Departments | `/api/departments` | [Controllers/DepartmentsController.cs](Controllers/DepartmentsController.cs) |
 
-Both use the same DTOs ([Dtos/EmployeeDtos.cs](Dtos/EmployeeDtos.cs)) and the same service ([Services/EmployeeService.cs](Services/EmployeeService.cs)).
 Data is kept **in memory** (4 seeded employees), so every restart resets it.
 
 ---
@@ -29,7 +28,7 @@ The API listens at **http://localhost:5206**. Press `Ctrl+C` to stop it.
 
 Base URL: `http://localhost:5206`
 
-### Controller API
+### Employees
 
 | Method | URL |
 |---|---|
@@ -42,7 +41,7 @@ Base URL: `http://localhost:5206`
 | GET | `/api/employees/whoami` |
 | GET | `/api/employees/boom` |
 
-### Departments (Controller)
+### Departments
 
 | Method | URL | Notes |
 |---|---|---|
@@ -51,17 +50,3 @@ Base URL: `http://localhost:5206`
 | POST | `/api/departments` | 409 if the name is already used |
 | PUT | `/api/departments/{id}` | 409 if the name is already used |
 | DELETE | `/api/departments/{id}` | 409 if the department still has employees |
-
-### Minimal API
-
-| Method | URL |
-|---|---|
-| GET | `/api/minimal/employees` |
-| GET | `/api/minimal/employees/{id}` |
-| POST | `/api/minimal/employees` |
-| PUT | `/api/minimal/employees/{id}` |
-| DELETE | `/api/minimal/employees/{id}` |
-| POST | `/api/minimal/employees/{id}/promote` |
-| GET | `/api/minimal/employees/whoami` |
-| GET | `/api/minimal/employees/boom` |
-| GET | `/ping` |

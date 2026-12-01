@@ -1,4 +1,3 @@
-using HrApi.Endpoints;
 using HrApi.Filters;
 using HrApi.Services;
 
@@ -12,8 +11,6 @@ var builder = WebApplication.CreateBuilder(args);
 
 // ---------- 1. SERVICES ----------
 builder.Services.AddControllers();             // finds every class that inherits ControllerBase
-builder.Services.AddValidation();              // .NET 10: [Required], [Range]... validation for MINIMAL APIs
-                                               // (controllers get it from [ApiController] instead)
 builder.Services.AddOpenApi();                 // generates /openapi/v1.json describing the API
 builder.Services.AddProblemDetails();          // standard JSON shape for errors
 
@@ -26,7 +23,7 @@ builder.Services.AddSingleton<IEmployeeService, InMemoryEmployeeService>();
 builder.Services.AddSingleton<InMemoryDepartmentService>();
 // ONE department service instance, exposed through TWO interfaces (ISP):
 //   IDepartmentService -> full CRUD (DepartmentsController)
-//   IDepartmentLookup  -> only "does it exist?" (EmployeesController, minimal endpoints)
+//   IDepartmentLookup  -> only "does it exist?" (EmployeesController)
 builder.Services.AddSingleton<IDepartmentService>(sp => sp.GetRequiredService<InMemoryDepartmentService>());
 builder.Services.AddSingleton<IDepartmentLookup>(sp => sp.GetRequiredService<InMemoryDepartmentService>());
 builder.Services.AddScoped<TimingFilter>();    // needed for [ServiceFilter(typeof(TimingFilter))]
@@ -46,9 +43,5 @@ if (app.Environment.IsDevelopment())
 app.UseAuthorization();
 
 app.MapControllers();                          // CONTROLLERS: connect [Route]/[HttpGet]... to URLs  -> /api/employees, /api/departments
-app.MapEmployeeEndpoints();                    // MINIMAL API: Endpoints/EmployeeEndpoints.cs         -> /api/minimal/employees
-
-// The smallest possible Minimal API endpoint — one line, no class at all:
-app.MapGet("/ping", () => "pong");
 
 app.Run();
