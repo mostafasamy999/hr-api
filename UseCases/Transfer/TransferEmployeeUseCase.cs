@@ -1,4 +1,6 @@
+using HrApi.Common.Results;
 using HrApi.Dtos;
+using HrApi.Models;
 using HrApi.Repositories;
 
 namespace HrApi.UseCases.Transfer;
@@ -10,8 +12,9 @@ namespace HrApi.UseCases.Transfer;
 // WHO DOES WHAT here:
 //   Repositories -> LOAD the entities (no rules, no locking)
 //   Entities     -> answer the RULES (CanChangeJob, AcceptsSalary, HasFreeSeat) and change themselves (MoveTo)
+//   Errors       -> EmployeeErrors / DepartmentErrors describe each failure ONCE
 //   Unit of work -> makes load + check + change ONE atomic step (no other request in the middle)
-//   This class   -> only the ORDER of the steps and which status to return
+//   This class   -> only the ORDER of the steps; returns Result<T> (a value OR an Error)
 //
 // Why not call EmployeeService / DepartmentService?
 //   Each service method locks and unlocks on its own (check and write would be separate steps -> race),
@@ -25,42 +28,33 @@ public class TransferEmployeeUseCase(
     IDepartmentRepository departments,
     IUnitOfWork unitOfWork)
 {
-    public Task<TransferResult> ExecuteAsync(int employeeId, TransferRequest r, CancellationToken ct) =>
+    public Task<Result<EmployeeResponse>> ExecuteAsync(int employeeId, TransferRequest r, CancellationToken ct) =>
         unitOfWork.ExecuteAsync(() => Transfer(employeeId, r), ct);
 
     // Runs INSIDE the unit of work.
-    private TransferResult Transfer(int employeeId, TransferRequest r)
+    private Result<EmployeeResponse> Transfer(int employeeId, TransferRequest r)
     {
         // ---------- LOAD ----------
         var employee = employees.GetById(employeeId);
-        if (employee is null)
-            return Fail(TransferStatus.EmployeeNotFound, $"Employee with id {employeeId} does not exist.");
+        if (employee is null) return EmployeeErrors.NotFound(employeeId);
 
         var target = departments.GetById(r.DepartmentId);
-        if (target is null)
-            return Fail(TransferStatus.DepartmentNotFound, $"Department with id {r.DepartmentId} does not exist.");
+        if (target is null) return DepartmentErrors.DoesNotExist(r.DepartmentId, nameof(TransferRequest.DepartmentId));
 
         // ---------- ASK THE ENTITIES ----------
-        if (!employee.CanChangeJob)
-            return Fail(TransferStatus.EmployeeInactive, $"{employee.Name} is not an active employee.");
+        if (!employee.CanChangeJob) return EmployeeErrors.Inactive(employee);
 
-        if (employee.IsIn(target))
-            return Fail(TransferStatus.SameDepartment, $"{employee.Name} is already in {target.Name}.");
+        if (employee.IsIn(target)) return EmployeeErrors.AlreadyInDepartment(employee, target);
 
-        if (!target.AcceptsSalary(r.NewSalary))
-            return Fail(TransferStatus.SalaryOutOfBand,
-                $"{target.Name} salaries must be {target.SalaryBand}. You sent {r.NewSalary:N0}.");
+        if (!target.AcceptsSalary(r.NewSalary)) return DepartmentErrors.SalaryOutOfBand(target, r.NewSalary);
 
         // The department can't count its own people (it can't see the list) -> the repository counts, we pass it in.
         var headcount = employees.CountInDepartment(target.Id);
-        if (!target.HasFreeSeat(headcount))
-            return Fail(TransferStatus.DepartmentFull, $"{target.Name} is full ({headcount}/{target.MaxHeadcount}).");
+        if (!target.HasFreeSeat(headcount)) return DepartmentErrors.Full(target, headcount);
 
         // ---------- CHANGE (only after EVERY check passed) ----------
         // The unit of work saves it (in-memory: already saved; EF Core: SaveChanges at the end).
         employee.MoveTo(target, r.NewSalary);
-        return TransferResult.Ok(employee.ToResponse());
+        return employee.ToResponse();
     }
-
-    private static TransferResult Fail(TransferStatus status, string error) => TransferResult.Fail(status, error);
 }

@@ -1,3 +1,4 @@
+using HrApi.Common.Results;
 using HrApi.Dtos;
 using HrApi.Models;
 
@@ -13,7 +14,7 @@ public interface IEmployeeService
     Task<EmployeeResponse> CreateAsync(CreateEmployeeRequest request, CancellationToken ct);
     Task<EmployeeResponse?> UpdateAsync(int id, UpdateEmployeeRequest request, CancellationToken ct);
     Task<bool> DeleteAsync(int id, CancellationToken ct);
-    Task<ResultStatus> PromoteAsync(int id, PromoteRequest request, CancellationToken ct);
+    Task<Result<EmployeeResponse>> PromoteAsync(int id, PromoteRequest request, CancellationToken ct);
     Task<bool> EmailExistsAsync(string email, CancellationToken ct);
     // "Does department X exist?" is NOT an employee question -> moved to IDepartmentLookup (SRP + ISP).
 }
@@ -84,44 +85,34 @@ public class InMemoryEmployeeService(HrDataStore store) : IEmployeeService
     // change, depend on role or data, and must hold for every caller (controller, tests).
     public const int MaxRaisePercent = 50;
 
-    public Task<ResultStatus> PromoteAsync(int id, PromoteRequest r, CancellationToken ct)
+    public Task<Result<EmployeeResponse>> PromoteAsync(int id, PromoteRequest r, CancellationToken ct)
     {
-        lock (store.Gate)
-        {
-            var e = store.Employees.FirstOrDefault(x => x.Id == id);
-            if (e is null)
-                return Task.FromResult(ResultStatus.Fail(ResultEnum.EmployeeNotFound,
-                    $"Employee with id {id} does not exist."));
+        lock (store.Gate) return Task.FromResult(Promote(id, r));
+    }
 
-            if (!e.CanChangeJob)
-                return Task.FromResult(ResultStatus.Fail(ResultEnum.EmployeeInactive,
-                    $"{e.Name} is not an active employee."));
+    private Result<EmployeeResponse> Promote(int id, PromoteRequest r)
+    {
+        var e = store.Employees.FirstOrDefault(x => x.Id == id);
+        if (e is null) return EmployeeErrors.NotFound(id);
 
-            if (r.RaisePercent > MaxRaisePercent)
-                return Task.FromResult(ResultStatus.Fail(ResultEnum.RaiseTooHigh,
-                    $"A promotion raise can be at most {MaxRaisePercent}%. You asked for {r.RaisePercent}%."));
+        if (!e.CanChangeJob) return EmployeeErrors.Inactive(e);
 
-            // No new department = stay where you are (but the salary band still applies).
-            var targetId = r.NewDepartmentId ?? e.DepartmentId;
-            var target = store.Departments.FindById(targetId);
-            if (target is null)
-                return Task.FromResult(ResultStatus.Fail(ResultEnum.DepartmentNotFound,
-                    $"Department with id {targetId} does not exist."));
+        if (r.RaisePercent > MaxRaisePercent) return EmployeeErrors.RaiseTooHigh(MaxRaisePercent, r.RaisePercent);
 
-            // SAME entity rules as TransferEmployeeUseCase -> written once, on the entity.
-            var newSalary = e.SalaryAfterRaise(r.RaisePercent);
-            if (!target.AcceptsSalary(newSalary))
-                return Task.FromResult(ResultStatus.Fail(ResultEnum.SalaryOutOfBand,
-                    $"{target.Name} salaries must be {target.SalaryBand}. The new salary would be {newSalary:N0}."));
+        // No new department = stay where you are (but the salary band still applies).
+        var targetId = r.NewDepartmentId ?? e.DepartmentId;
+        var target = store.Departments.FindById(targetId);
+        if (target is null) return DepartmentErrors.DoesNotExist(targetId, nameof(PromoteRequest.NewDepartmentId));
 
-            var headcount = store.Employees.CountInDepartment(target.Id);
-            if (!e.IsIn(target) && !target.HasFreeSeat(headcount))
-                return Task.FromResult(ResultStatus.Fail(ResultEnum.DepartmentFull,
-                    $"{target.Name} is full ({headcount}/{target.MaxHeadcount})."));
+        // SAME entity rules as TransferEmployeeUseCase -> written once, on the entity.
+        var newSalary = e.SalaryAfterRaise(r.RaisePercent);
+        if (!target.AcceptsSalary(newSalary)) return DepartmentErrors.SalaryOutOfBand(target, newSalary);
 
-            e.MoveTo(target, newSalary);
-            return Task.FromResult(ResultStatus.Ok(e.ToResponse()));
-        }
+        var headcount = store.Employees.CountInDepartment(target.Id);
+        if (!e.IsIn(target) && !target.HasFreeSeat(headcount)) return DepartmentErrors.Full(target, headcount);
+
+        e.MoveTo(target, newSalary);
+        return e.ToResponse();
     }
     
 

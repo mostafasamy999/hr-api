@@ -1,3 +1,4 @@
+using HrApi.Common.Results;
 using HrApi.Dtos;
 using HrApi.Models;
 
@@ -16,9 +17,9 @@ public interface IDepartmentService : IDepartmentLookup
 {
     Task<IReadOnlyList<DepartmentResponse>> GetAllAsync(CancellationToken ct);
     Task<DepartmentResponse?> GetByIdAsync(int id, CancellationToken ct);
-    Task<DepartmentResult> CreateAsync(CreateDepartmentRequest request, CancellationToken ct);
-    Task<DepartmentResult> UpdateAsync(int id, UpdateDepartmentRequest request, CancellationToken ct);
-    Task<DepartmentResult> DeleteAsync(int id, CancellationToken ct);
+    Task<Result<DepartmentResponse>> CreateAsync(CreateDepartmentRequest request, CancellationToken ct);
+    Task<Result<DepartmentResponse>> UpdateAsync(int id, UpdateDepartmentRequest request, CancellationToken ct);
+    Task<Result<Success>> DeleteAsync(int id, CancellationToken ct);
 }
 
 // SRP: this class owns the department RULES only. The data lives in HrDataStore.
@@ -49,56 +50,55 @@ public class InMemoryDepartmentService(HrDataStore store) : IDepartmentService
             return Task.FromResult(store.Departments.FindById(departmentId) is not null);
     }
 
-    public Task<DepartmentResult> CreateAsync(CreateDepartmentRequest r, CancellationToken ct)
+    // Pattern for the write methods below:
+    //   public  method -> takes the lock + wraps in a Task (the "async shape")
+    //   private method -> the logic, returns Result<T> (implicit conversion: return a value OR an Error)
+    public Task<Result<DepartmentResponse>> CreateAsync(CreateDepartmentRequest r, CancellationToken ct)
     {
-        lock (store.Gate)
-        {
-            if (store.Departments.IsNameTaken(r.Name))
-                return Task.FromResult(NameTaken(r.Name));
-
-            var entity = new Department { Id = store.NextDepartmentId(), Name = r.Name.NormalizeName() };
-            store.Departments.Add(entity);
-            return Task.FromResult(DepartmentResult.Ok(entity.ToResponse(employeeCount: 0)));
-        }
+        lock (store.Gate) return Task.FromResult(Create(r));
     }
 
-    public Task<DepartmentResult> UpdateAsync(int id, UpdateDepartmentRequest r, CancellationToken ct)
+    public Task<Result<DepartmentResponse>> UpdateAsync(int id, UpdateDepartmentRequest r, CancellationToken ct)
     {
-        lock (store.Gate)
-        {
-            var d = store.Departments.FindById(id);
-            if (d is null) return Task.FromResult(NotFound(id));
+        lock (store.Gate) return Task.FromResult(Update(id, r));
+    }
 
-            if (store.Departments.IsNameTaken(r.Name, exceptId: id))
-                return Task.FromResult(NameTaken(r.Name));
+    public Task<Result<Success>> DeleteAsync(int id, CancellationToken ct)
+    {
+        lock (store.Gate) return Task.FromResult(Delete(id));
+    }
 
-            d.Name = r.Name.NormalizeName();
-            return Task.FromResult(DepartmentResult.Ok(d.ToResponse(store.Employees.CountInDepartment(id))));
-        }
+    private Result<DepartmentResponse> Create(CreateDepartmentRequest r)
+    {
+        if (store.Departments.IsNameTaken(r.Name)) return DepartmentErrors.NameTaken(r.Name);
+
+        var entity = new Department { Id = store.NextDepartmentId(), Name = r.Name.NormalizeName() };
+        store.Departments.Add(entity);
+        return entity.ToResponse(employeeCount: 0);
+    }
+
+    private Result<DepartmentResponse> Update(int id, UpdateDepartmentRequest r)
+    {
+        var d = store.Departments.FindById(id);
+        if (d is null) return DepartmentErrors.NotFound(id);
+
+        if (store.Departments.IsNameTaken(r.Name, exceptId: id)) return DepartmentErrors.NameTaken(r.Name);
+
+        d.Name = r.Name.NormalizeName();
+        return d.ToResponse(store.Employees.CountInDepartment(id));
     }
 
     // BUSINESS RULE: a department with employees can't be deleted, or those employees
     // would point to a department that doesn't exist (in SQL: a foreign key violation).
-    public Task<DepartmentResult> DeleteAsync(int id, CancellationToken ct)
+    private Result<Success> Delete(int id)
     {
-        lock (store.Gate)
-        {
-            var d = store.Departments.FindById(id);
-            if (d is null) return Task.FromResult(NotFound(id));
+        var d = store.Departments.FindById(id);
+        if (d is null) return DepartmentErrors.NotFound(id);
 
-            var employeeCount = store.Employees.CountInDepartment(id);
-            if (employeeCount > 0)
-                return Task.FromResult(DepartmentResult.Fail(DepartmentStatus.HasEmployees,
-                    $"Department '{d.Name}' still has {employeeCount} employee(s). Move them first."));
+        var employeeCount = store.Employees.CountInDepartment(id);
+        if (employeeCount > 0) return DepartmentErrors.HasEmployees(d, employeeCount);
 
-            store.Departments.Remove(d);
-            return Task.FromResult(DepartmentResult.Ok());
-        }
+        store.Departments.Remove(d);
+        return new Success();
     }
-
-    private static DepartmentResult NotFound(int id) =>
-        DepartmentResult.Fail(DepartmentStatus.NotFound, $"Department with id {id} does not exist.");
-
-    private static DepartmentResult NameTaken(string name) =>
-        DepartmentResult.Fail(DepartmentStatus.NameTaken, $"A department named '{name.NormalizeName()}' already exists.");
 }

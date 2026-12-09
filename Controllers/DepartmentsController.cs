@@ -7,7 +7,7 @@ namespace HrApi.Controllers;
 
 // /api/departments — full CRUD for departments.
 // The controller is only the HTTP layer: no business rules here.
-// It calls the service and maps each DepartmentStatus to an HTTP status code.
+// It calls the service; a failed Result<T> becomes an HTTP error through this.ToProblem(error).
 [ApiController]
 [Route("api/[controller]")]
 [Produces("application/json")]
@@ -35,10 +35,10 @@ public class DepartmentsController(IDepartmentService service, ILogger<Departmen
     public async Task<ActionResult<DepartmentResponse>> Create(CreateDepartmentRequest request, CancellationToken ct)
     {
         var result = await service.CreateAsync(request, ct);
-        if (result.Status != DepartmentStatus.Success) return ToError(result);
+        if (!result.IsSuccess) return this.ToProblem(result.Error);
 
-        logger.LogInformation("Created department {Id}", result.Department!.Id);
-        return CreatedAtAction(nameof(GetById), new { id = result.Department.Id }, result.Department);
+        logger.LogInformation("Created department {Id}", result.Value.Id);
+        return CreatedAtAction(nameof(GetById), new { id = result.Value.Id }, result.Value);
     }
 
     // PUT /api/departments/2     body: { "name": "Platform" }
@@ -51,7 +51,7 @@ public class DepartmentsController(IDepartmentService service, ILogger<Departmen
         CancellationToken ct)
     {
         var result = await service.UpdateAsync(id, request, ct);
-        return result.Status == DepartmentStatus.Success ? Ok(result.Department) : ToError(result);
+        return result.IsSuccess ? Ok(result.Value) : this.ToProblem(result.Error);
     }
 
     // DELETE /api/departments/4
@@ -62,19 +62,7 @@ public class DepartmentsController(IDepartmentService service, ILogger<Departmen
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {
         var result = await service.DeleteAsync(id, ct);
-        return result.Status == DepartmentStatus.Success ? NoContent() : ToError(result);
+        return result.IsSuccess ? NoContent() : this.ToProblem(result.Error);
     }
-
-    // One place that knows "status -> HTTP code" (no copy-paste in every action).
-    // 409 Conflict = the request is valid, but it conflicts with the current state of the data.
-    private ObjectResult ToError(DepartmentResult result) => result.Status switch
-    {
-        DepartmentStatus.NotFound => Problem(title: "Department not found", detail: result.Error,
-            statusCode: StatusCodes.Status404NotFound),
-        DepartmentStatus.NameTaken => Problem(title: "Department name already used", detail: result.Error,
-            statusCode: StatusCodes.Status409Conflict),
-        DepartmentStatus.HasEmployees => Problem(title: "Department is not empty", detail: result.Error,
-            statusCode: StatusCodes.Status409Conflict),
-        _ => throw new InvalidOperationException($"Unexpected status {result.Status}"),
-    };
+    // Error -> HTTP code mapping lives in ONE place for the whole app: ErrorHttpExtensions.ToProblem.
 }
