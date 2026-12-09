@@ -142,13 +142,13 @@ public class EmployeesController(
     public async Task<ActionResult<EmployeeResponse>> Promote(int id, PromoteRequest request, CancellationToken ct)
     {
         var result = await service.PromoteAsync(id, request, ct);
-        switch (result.Status)
+        switch (result.Enum)
         {
-            case PromoteStatus.Success:
+            case ResultEnum.Success:
                 return Ok(result.Employee);
-            case PromoteStatus.EmployeeNotFound:
+            case ResultEnum.EmployeeNotFound:
                 return NotFound();
-            case PromoteStatus.DepartmentNotFound:
+            case ResultEnum.DepartmentNotFound:
                 ModelState.AddModelError(nameof(request.NewDepartmentId), result.Error!);
                 return ValidationProblem(ModelState);
             default: // RaiseTooHigh

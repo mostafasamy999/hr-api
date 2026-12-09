@@ -13,7 +13,7 @@ public interface IEmployeeService
     Task<EmployeeResponse> CreateAsync(CreateEmployeeRequest request, CancellationToken ct);
     Task<EmployeeResponse?> UpdateAsync(int id, UpdateEmployeeRequest request, CancellationToken ct);
     Task<bool> DeleteAsync(int id, CancellationToken ct);
-    Task<PromoteResult> PromoteAsync(int id, PromoteRequest request, CancellationToken ct);
+    Task<ResultStatus> PromoteAsync(int id, PromoteRequest request, CancellationToken ct);
     Task<bool> EmailExistsAsync(string email, CancellationToken ct);
     // "Does department X exist?" is NOT an employee question -> moved to IDepartmentLookup (SRP + ISP).
 }
@@ -84,26 +84,26 @@ public class InMemoryEmployeeService(HrDataStore store) : IEmployeeService
     // change, depend on role or data, and must hold for every caller (controller, tests).
     public const int MaxRaisePercent = 50;
 
-    public Task<PromoteResult> PromoteAsync(int id, PromoteRequest r, CancellationToken ct)
+    public Task<ResultStatus> PromoteAsync(int id, PromoteRequest r, CancellationToken ct)
     {
         lock (store.Gate)
         {
             var e = store.Employees.FirstOrDefault(x => x.Id == id);
             if (e is null)
-                return Task.FromResult(PromoteResult.Fail(PromoteStatus.EmployeeNotFound,
+                return Task.FromResult(ResultStatus.Fail(ResultEnum.EmployeeNotFound,
                     $"Employee with id {id} does not exist."));
 
             if (r.RaisePercent > MaxRaisePercent)
-                return Task.FromResult(PromoteResult.Fail(PromoteStatus.RaiseTooHigh,
+                return Task.FromResult(ResultStatus.Fail(ResultEnum.RaiseTooHigh,
                     $"A promotion raise can be at most {MaxRaisePercent}%. You asked for {r.RaisePercent}%."));
 
             if (r.NewDepartmentId is { } depId && store.Departments.All(d => d.Id != depId))
-                return Task.FromResult(PromoteResult.Fail(PromoteStatus.DepartmentNotFound,
+                return Task.FromResult(ResultStatus.Fail(ResultEnum.DepartmentNotFound,
                     $"Department with id {depId} does not exist."));
 
             e.Salary = Math.Round(e.Salary * (1 + r.RaisePercent / 100m), 2);
             if (r.NewDepartmentId is { } newDep) e.DepartmentId = newDep;
-            return Task.FromResult(PromoteResult.Ok(e.ToResponse()));
+            return Task.FromResult(ResultStatus.Ok(e.ToResponse()));
         }
     }
     
