@@ -93,16 +93,33 @@ public class InMemoryEmployeeService(HrDataStore store) : IEmployeeService
                 return Task.FromResult(ResultStatus.Fail(ResultEnum.EmployeeNotFound,
                     $"Employee with id {id} does not exist."));
 
+            if (!e.CanChangeJob)
+                return Task.FromResult(ResultStatus.Fail(ResultEnum.EmployeeInactive,
+                    $"{e.Name} is not an active employee."));
+
             if (r.RaisePercent > MaxRaisePercent)
                 return Task.FromResult(ResultStatus.Fail(ResultEnum.RaiseTooHigh,
                     $"A promotion raise can be at most {MaxRaisePercent}%. You asked for {r.RaisePercent}%."));
 
-            if (r.NewDepartmentId is { } depId && store.Departments.All(d => d.Id != depId))
+            // No new department = stay where you are (but the salary band still applies).
+            var targetId = r.NewDepartmentId ?? e.DepartmentId;
+            var target = store.Departments.FindById(targetId);
+            if (target is null)
                 return Task.FromResult(ResultStatus.Fail(ResultEnum.DepartmentNotFound,
-                    $"Department with id {depId} does not exist."));
+                    $"Department with id {targetId} does not exist."));
 
-            e.Salary = Math.Round(e.Salary * (1 + r.RaisePercent / 100m), 2);
-            if (r.NewDepartmentId is { } newDep) e.DepartmentId = newDep;
+            // SAME entity rules as TransferEmployeeUseCase -> written once, on the entity.
+            var newSalary = e.SalaryAfterRaise(r.RaisePercent);
+            if (!target.AcceptsSalary(newSalary))
+                return Task.FromResult(ResultStatus.Fail(ResultEnum.SalaryOutOfBand,
+                    $"{target.Name} salaries must be {target.SalaryBand}. The new salary would be {newSalary:N0}."));
+
+            var headcount = store.Employees.CountInDepartment(target.Id);
+            if (!e.IsIn(target) && !target.HasFreeSeat(headcount))
+                return Task.FromResult(ResultStatus.Fail(ResultEnum.DepartmentFull,
+                    $"{target.Name} is full ({headcount}/{target.MaxHeadcount})."));
+
+            e.MoveTo(target, newSalary);
             return Task.FromResult(ResultStatus.Ok(e.ToResponse()));
         }
     }

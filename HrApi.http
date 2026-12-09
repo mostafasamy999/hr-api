@@ -55,6 +55,75 @@ Content-Type: application/json
 
 { "raisePercent": 60 }
 
+### Promote a resigned employee (Khaled) -> 409 (Employee.CanChangeJob)
+POST {{HrApi_HostAddress}}/api/employees/5/promote
+Content-Type: application/json
+
+{ "raisePercent": 10 }
+
+### Promote Ali +50% into Hr: 22,500 > Hr max 20,000 -> 422 (Department.AcceptsSalary)
+POST {{HrApi_HostAddress}}/api/employees/1/promote
+Content-Type: application/json
+
+{ "raisePercent": 50, "newDepartmentId": 1 }
+
+### Promote Sara into Mobile (2/2 full) -> 409 (Department.HasFreeSeat)
+POST {{HrApi_HostAddress}}/api/employees/2/promote
+Content-Type: application/json
+
+{ "raisePercent": 10, "newDepartmentId": 3 }
+
+### ================= TRANSFER (use case: employee + department rules) =================
+### Seed: Hr 2/5 (8k-20k) | Backend 1/3 (15k-30k) | Mobile 2/2 FULL (12k-25k) | Khaled (5) resigned
+
+### Transfer Ali (Mobile) -> Backend -> 200
+POST {{HrApi_HostAddress}}/api/employees/1/transfer
+Content-Type: application/json
+
+{ "departmentId": 2, "newSalary": 20000 }
+
+### Bad shape (salary too small) -> automatic 400
+POST {{HrApi_HostAddress}}/api/employees/1/transfer
+Content-Type: application/json
+
+{ "departmentId": 2, "newSalary": 5 }
+
+### Department does not exist -> 400
+POST {{HrApi_HostAddress}}/api/employees/1/transfer
+Content-Type: application/json
+
+{ "departmentId": 99, "newSalary": 20000 }
+
+### Employee does not exist -> 404
+POST {{HrApi_HostAddress}}/api/employees/999/transfer
+Content-Type: application/json
+
+{ "departmentId": 2, "newSalary": 20000 }
+
+### Khaled resigned -> 409
+POST {{HrApi_HostAddress}}/api/employees/5/transfer
+Content-Type: application/json
+
+{ "departmentId": 2, "newSalary": 20000 }
+
+### Sara is already in Hr -> 422
+POST {{HrApi_HostAddress}}/api/employees/2/transfer
+Content-Type: application/json
+
+{ "departmentId": 1, "newSalary": 15000 }
+
+### 50,000 is outside Backend's 15k-30k band -> 422
+POST {{HrApi_HostAddress}}/api/employees/2/transfer
+Content-Type: application/json
+
+{ "departmentId": 2, "newSalary": 50000 }
+
+### Mobile is full (2/2) -> 409   (restart the API first if you moved Ali out of Mobile)
+POST {{HrApi_HostAddress}}/api/employees/2/transfer
+Content-Type: application/json
+
+{ "departmentId": 3, "newSalary": 15000 }
+
 ### Delete -> 204
 DELETE {{HrApi_HostAddress}}/api/employees/3
 

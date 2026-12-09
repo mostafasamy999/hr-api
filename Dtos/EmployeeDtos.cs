@@ -29,6 +29,12 @@ public record PromoteRequest(
     [Range(1, 100)] int RaisePercent,
     int? NewDepartmentId);
 
+// SHAPE checks only (no data needed) -> automatic 400.
+// "Does department 2 exist? Is 20,000 inside its salary band?" needs data -> TransferEmployeeUseCase.
+public record TransferRequest(
+    [Range(1, int.MaxValue)] int DepartmentId,
+    [Range(1_000, 1_000_000)] decimal NewSalary);
+
 // ---------- what the API RETURNS ----------
 // No PasswordHash. Salary is included here, but you could make a separate "public" DTO without it.
 public record EmployeeResponse(

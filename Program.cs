@@ -1,5 +1,6 @@
 using HrApi.Filters;
 using HrApi.Services;
+using HrApi.UseCases.Transfer;
 
 // ============================================================
 // Program.cs has two phases:
@@ -26,6 +27,9 @@ builder.Services.AddSingleton<InMemoryDepartmentService>();
 //   IDepartmentLookup  -> only "does it exist?" (EmployeesController)
 builder.Services.AddSingleton<IDepartmentService>(sp => sp.GetRequiredService<InMemoryDepartmentService>());
 builder.Services.AddSingleton<IDepartmentLookup>(sp => sp.GetRequiredService<InMemoryDepartmentService>());
+// Use case: stateless, depends only on the singleton store -> Singleton is safe.
+// (With EF Core it depends on a Scoped DbContext, so it must become Scoped too.)
+builder.Services.AddSingleton<TransferEmployeeUseCase>();
 builder.Services.AddScoped<TimingFilter>();    // needed for [ServiceFilter(typeof(TimingFilter))]
 
 var app = builder.Build();

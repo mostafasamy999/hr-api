@@ -11,6 +11,9 @@ public enum ResultEnum
     EmployeeNotFound,     // -> 404
     DepartmentNotFound,   // -> 400 (bad input, same as create/update)
     RaiseTooHigh,         // -> 422 (valid input, but breaks a business rule)
+    EmployeeInactive,     // -> 409 (resigned employees can't be promoted)
+    SalaryOutOfBand,      // -> 422 (new salary is outside the department's band)
+    DepartmentFull,       // -> 409 (new department has no free seat)
 }
 
 public record ResultStatus(ResultEnum Enum, EmployeeResponse? Employee = null, string? Error = null)

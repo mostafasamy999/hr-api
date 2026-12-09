@@ -38,6 +38,7 @@ Base URL: `http://localhost:5206`
 | PUT | `/api/employees/{id}` |
 | DELETE | `/api/employees/{id}` |
 | POST | `/api/employees/{id}/promote` |
+| POST | `/api/employees/{id}/transfer` |
 | GET | `/api/employees/whoami` |
 | GET | `/api/employees/boom` |
 

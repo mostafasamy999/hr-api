@@ -1,6 +1,7 @@
 using HrApi.Dtos;
 using HrApi.Filters;
 using HrApi.Services;
+using HrApi.UseCases.Transfer;
 using Microsoft.AspNetCore.Mvc;
 
 namespace HrApi.Controllers;
@@ -138,6 +139,7 @@ public class EmployeesController(
     [ProducesResponseType<EmployeeResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<ActionResult<EmployeeResponse>> Promote(int id, PromoteRequest request, CancellationToken ct)
     {
@@ -151,10 +153,54 @@ public class EmployeesController(
             case ResultEnum.DepartmentNotFound:
                 ModelState.AddModelError(nameof(request.NewDepartmentId), result.Error!);
                 return ValidationProblem(ModelState);
-            default: // RaiseTooHigh
+            case ResultEnum.EmployeeInactive:
+            case ResultEnum.DepartmentFull:
+                return Problem(title: "Promotion not allowed", detail: result.Error,
+                    statusCode: StatusCodes.Status409Conflict);
+            case ResultEnum.RaiseTooHigh:
+            case ResultEnum.SalaryOutOfBand:
                 return Problem(title: "Promotion not allowed", detail: result.Error,
                     statusCode: StatusCodes.Status422UnprocessableEntity);
+            default: // a status nobody mapped yet -> fail loudly, never send a wrong code
+                throw new InvalidOperationException($"Unexpected status {result.Enum}");
         }
+    }
+
+    // ------------------------------------------------------------
+    // POST /api/employees/1/transfer     body: { "departmentId": 2, "newSalary": 20000 }
+    // ------------------------------------------------------------
+    // A MULTI-AREA action (employee + department rules) -> the rules live in a USE CASE.
+    // This action does only HTTP work: call the use case, map the status to a code.
+    // [FromServices]: only this action needs the use case, so it isn't added to the constructor.
+    [HttpPost("{id:int}/transfer")]
+    [ProducesResponseType<EmployeeResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    public async Task<ActionResult<EmployeeResponse>> Transfer(int id, TransferRequest request,
+        [FromServices] TransferEmployeeUseCase transfer, CancellationToken ct)
+    {
+        var result = await transfer.ExecuteAsync(id, request, ct);
+        if (result.Status == TransferStatus.Success) return Ok(result.Employee);
+
+        if (result.Status == TransferStatus.DepartmentNotFound)
+        {
+            ModelState.AddModelError(nameof(request.DepartmentId), result.Error!);
+            return ValidationProblem(ModelState); // 400, same shape as create/update
+        }
+
+        var (title, code) = result.Status switch
+        {
+            TransferStatus.EmployeeNotFound => ("Employee not found", StatusCodes.Status404NotFound),
+            TransferStatus.EmployeeInactive => ("Employee is not active", StatusCodes.Status409Conflict),
+            TransferStatus.DepartmentFull => ("Department is full", StatusCodes.Status409Conflict),
+            TransferStatus.SameDepartment => ("Already in this department", StatusCodes.Status422UnprocessableEntity),
+            TransferStatus.SalaryOutOfBand => ("Salary outside department band", StatusCodes.Status422UnprocessableEntity),
+            // A NEW status that nobody mapped yet -> crash loudly (500) instead of sending a wrong code.
+            _ => throw new InvalidOperationException($"Unexpected status {result.Status}"),
+        };
+        return Problem(title: title, detail: result.Error, statusCode: code);
     }
 
     // ------------------------------------------------------------

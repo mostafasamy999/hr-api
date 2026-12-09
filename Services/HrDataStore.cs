@@ -18,9 +18,10 @@ public sealed class HrDataStore
 
     public List<Department> Departments { get; } =
     [
-        new() { Id = 1, Name = "Hr" },
-        new() { Id = 2, Name = "Backend" },
-        new() { Id = 3, Name = "Mobile" },
+        // Hr: 2 people (Sara + Khaled) of 5. Backend: 1 (Omar) of 3. Mobile: 2 (Ali + Salma) of 2 -> FULL.
+        new() { Id = 1, Name = "Hr", MaxHeadcount = 5, MinSalary = 8_000m, MaxSalary = 20_000m },
+        new() { Id = 2, Name = "Backend", MaxHeadcount = 3, MinSalary = 15_000m, MaxSalary = 30_000m },
+        new() { Id = 3, Name = "Mobile", MaxHeadcount = 2, MinSalary = 12_000m, MaxSalary = 25_000m },
     ];
 
     public List<Employee> Employees { get; } =
@@ -45,9 +46,14 @@ public sealed class HrDataStore
             Id = 4, Name = "Salma", Email = "salma@corp.com", DepartmentId = 3, Salary = 16_000m,
             HiredOn = new(2024, 9, 5), PasswordHash = "Admin@123"
         },
+        new()
+        {
+            Id = 5, Name = "Khaled", Email = "khaled@corp.com", DepartmentId = 1, Salary = 10_000m,
+            HiredOn = new(2020, 5, 20), PasswordHash = "Admin@123", IsActive = false // resigned
+        },
     ];
 
-    private int _nextEmployeeId = 5;
+    private int _nextEmployeeId = 6;
     private int _nextDepartmentId = 4;
 
     // Call these only while holding Gate.
