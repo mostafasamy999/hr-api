@@ -2,6 +2,7 @@ using HrApi.Filters;
 using HrApi.Repositories;
 using HrApi.Services;
 using HrApi.UseCases.Transfer;
+using HrApi.clock;
 
 // ============================================================
 // Program.cs has two phases:
@@ -21,6 +22,7 @@ builder.Services.AddProblemDetails();          // standard JSON shape for errors
 //   AddScoped    -> one instance PER HTTP REQUEST          (typical for EF Core DbContext / real services)
 //   AddTransient -> a NEW instance every time it's injected (small stateless helpers)
 builder.Services.AddSingleton<HrDataStore>();  // the shared in-memory "DB" (one for the whole app)
+builder.Services.AddSingleton<IClock,ClockImplementation>();
 builder.Services.AddSingleton<IEmployeeService, InMemoryEmployeeService>();
 builder.Services.AddSingleton<InMemoryDepartmentService>();
 // ONE department service instance, exposed through TWO interfaces (ISP):

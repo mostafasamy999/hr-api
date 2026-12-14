@@ -9,7 +9,7 @@ POST {{HrApi_HostAddress}}/api/employees
 Content-Type: application/json
 
 { "name": "Mona", "email": "mona@corp.com", "DepartmentId": "1", "salary": 14000 }
-g
+
 
 ### List (filter + paging)
 GET {{HrApi_HostAddress}}/api/employees?department=mobile&page=1&pageSize=10

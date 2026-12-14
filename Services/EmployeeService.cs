@@ -1,6 +1,7 @@
 using HrApi.Common.Results;
 using HrApi.Dtos;
 using HrApi.Models;
+using HrApi.clock;
 
 namespace HrApi.Services;
 
@@ -21,7 +22,7 @@ public interface IEmployeeService
 
 // Employee use cases. The data itself lives in HrDataStore (a singleton shared with departments),
 // so this class keeps one job: the employee rules (SRP).
-public class InMemoryEmployeeService(HrDataStore store) : IEmployeeService
+public class InMemoryEmployeeService(HrDataStore store,IClock clock) : IEmployeeService
 {
     public Task<PagedResponse<EmployeeResponse>> GetAllAsync(
         EmployeeQuery q, CancellationToken ct)
@@ -53,7 +54,7 @@ public class InMemoryEmployeeService(HrDataStore store) : IEmployeeService
             var entity = new Employee
             {
                 Id = store.NextEmployeeId(), Name = r.Name, Email = r.Email, DepartmentId = r.DepartmentId,
-                Salary = r.Salary, HiredOn = DateOnly.FromDateTime(DateTime.Today),
+                Salary = r.Salary, HiredOn = clock.GetCurrentTime(),
                 PasswordHash = Guid.NewGuid().ToString(),
             };
             store.Employees.Add(entity);
