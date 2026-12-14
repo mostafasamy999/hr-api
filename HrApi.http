@@ -1,6 +1,16 @@
 ### Click "Send Request" above each block (VS Code REST Client / Rider / Visual Studio)
 @HrApi_HostAddress = http://localhost:5206
 
+### Get all employees
+GET {{HrApi_HostAddress}}/api/employees
+
+### Create an employee
+POST {{HrApi_HostAddress}}/api/employees
+Content-Type: application/json
+
+{ "name": "Mona", "email": "mona@corp.com", "DepartmentId": "1", "salary": 14000 }
+g
+
 ### List (filter + paging)
 GET {{HrApi_HostAddress}}/api/employees?department=mobile&page=1&pageSize=10
 
