@@ -42,6 +42,10 @@ public class EmployeesController(
     public async Task<ActionResult<PagedResponse<EmployeeResponse>>> GetAll(
         [FromQuery] EmployeeQuery query, CancellationToken ct) // ct: cancelled if the client disconnects
     {
+        logger.LogInformation(
+            "Getting employees. Page: {Page}, PageSize: {PageSize}",
+            query.Page,
+            query.PageSize);
         if (query.Page < 1 || query.PageSize is < 1 or > 100)
             return BadRequest("page must be >= 1 and pageSize between 1 and 100");
 
