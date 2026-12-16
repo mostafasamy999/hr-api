@@ -6,7 +6,7 @@ using HrApi.Models;
 namespace HrApi.Services;
 
 // Each step of the "list employees" pipeline is one small, named method.
-// Any IEmployeeService (in-memory today, EF Core later) can reuse them.
+// They work on IQueryable, so with EF Core each step becomes part of ONE SQL query.
 public static class EmployeeQueryExtensions
 {
     public static IQueryable<Employee> ApplyFilters(this IQueryable<Employee> rows, EmployeeQuery q)
@@ -15,9 +15,12 @@ public static class EmployeeQueryExtensions
             q.DepartmentId == null ||
             e.DepartmentId == q.DepartmentId;
 
+        // Case-insensitive by lower-casing BOTH sides: EF translates ToLower() to SQL lower().
+        // Contains(..., StringComparison.OrdinalIgnoreCase) works only in C#; EF can't translate it to SQL.
+        var search = string.IsNullOrWhiteSpace(q.Search) ? null : q.Search.ToLower();
         Expression<Func<Employee, bool>> searchCondition = e =>
-            string.IsNullOrWhiteSpace(q.Search) ||
-            e.Name.Contains(q.Search, StringComparison.OrdinalIgnoreCase);
+            search == null ||
+            e.Name.ToLower().Contains(search);
 
         Expression<Func<Employee, bool>> salaryCondition = e =>
             q.MinSalary == null ||

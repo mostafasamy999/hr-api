@@ -17,7 +17,7 @@ namespace HrApi.UseCases.Transfer;
 //   This class   -> only the ORDER of the steps; returns Result<T> (a value OR an Error)
 //
 // Why not call EmployeeService / DepartmentService?
-//   Each service method locks and unlocks on its own (check and write would be separate steps -> race),
+//   Each service method saves on its own (check and write would be separate steps -> race),
 //   and they return DTOs, which don't have the entity rules.
 //
 // ORDER OF CHECKS: most basic first, so the client gets the most useful error:
@@ -53,7 +53,7 @@ public class TransferEmployeeUseCase(
         if (!target.HasFreeSeat(headcount)) return DepartmentErrors.Full(target, headcount);
 
         // ---------- CHANGE (only after EVERY check passed) ----------
-        // The unit of work saves it (in-memory: already saved; EF Core: SaveChanges at the end).
+        // The unit of work saves it: SaveChanges() at the end, inside its transaction.
         employee.MoveTo(target, r.NewSalary);
         return employee.ToResponse();
     }

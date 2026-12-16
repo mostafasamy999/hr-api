@@ -20,6 +20,11 @@ public class Employee
 
     // ---------- rules about ME ----------
 
+    // BUSINESS RULE: lives here, not in an attribute. [Range(1, 100)] on the DTO only checks
+    // the SHAPE of the input ("is it a sane percent?"). "Max 50%" is a company policy: it can
+    // change, depend on role or data, and must hold for every caller (services, use cases, tests).
+    public const int MaxRaisePercent = 50;
+
     // Can HR change my job (department or salary)? Today: only if I still work here.
     // Tomorrow it may also mean "not on probation" — callers won't change, only this line.
     public bool CanChangeJob => IsActive;

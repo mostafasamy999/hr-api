@@ -1,5 +1,5 @@
+using HrApi.Data;
 using HrApi.Models;
-using HrApi.Services;
 
 namespace HrApi.Repositories;
 
@@ -10,7 +10,8 @@ public interface IDepartmentRepository
     Department? GetById(int id);
 }
 
-public class InMemoryDepartmentRepository(HrDataStore store) : IDepartmentRepository
+// EF Core version (see EfEmployeeRepository for why it is tracked and sync).
+public class EfDepartmentRepository(AppDbContext db) : IDepartmentRepository
 {
-    public Department? GetById(int id) => store.Departments.FindById(id);
+    public Department? GetById(int id) => db.Departments.FirstOrDefault(d => d.Id == id);
 }

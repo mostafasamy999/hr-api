@@ -1,5 +1,5 @@
+using HrApi.Data;
 using HrApi.Models;
-using HrApi.Services;
 
 namespace HrApi.Repositories;
 
@@ -17,9 +17,13 @@ public interface IEmployeeRepository
     int CountInDepartment(int departmentId);
 }
 
-public class InMemoryEmployeeRepository(HrDataStore store) : IEmployeeRepository
+// EF Core version. Runs inside EfUnitOfWork, which shares the SAME AppDbContext (one per request).
+//   - GetById is TRACKED (no AsNoTracking): the use case changes the employee (MoveTo), and the
+//     unit of work's SaveChanges() can only save changes the context is tracking.
+//   - Sync methods, because IUnitOfWork runs a sync Func<T>. (Making it all async is a later step.)
+public class EfEmployeeRepository(AppDbContext db) : IEmployeeRepository
 {
-    public Employee? GetById(int id) => store.Employees.FirstOrDefault(e => e.Id == id);
+    public Employee? GetById(int id) => db.Employees.FirstOrDefault(e => e.Id == id);
 
-    public int CountInDepartment(int departmentId) => store.Employees.CountInDepartment(departmentId);
+    public int CountInDepartment(int departmentId) => db.Employees.Count(e => e.DepartmentId == departmentId);
 }

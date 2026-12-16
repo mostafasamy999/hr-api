@@ -1,8 +1,10 @@
+using HrApi.Data;
 using HrApi.Filters;
 using HrApi.Repositories;
 using HrApi.Services;
 using HrApi.UseCases.Transfer;
 using HrApi.clock;
+using Microsoft.EntityFrameworkCore;
 
 // ============================================================
 // Program.cs has two phases:
@@ -17,26 +19,36 @@ builder.Services.AddControllers();             // finds every class that inherit
 builder.Services.AddOpenApi();                 // generates /openapi/v1.json describing the API
 builder.Services.AddProblemDetails();          // standard JSON shape for errors
 
+// EF Core + Postgres. AddDbContext registers AppDbContext as SCOPED (one per HTTP request).
+// The connection string comes from "ConnectionStrings:Hr" in appsettings.Development.json.
+// Missing? Fail at startup with a clear message, not later on the first request.
+var hrConnectionString = builder.Configuration.GetConnectionString("Hr")
+    ?? throw new InvalidOperationException("Connection string 'Hr' is missing from appsettings.");
+builder.Services.AddDbContext<AppDbContext>(options => options
+    .UseNpgsql(hrConnectionString)
+    .UseSnakeCaseNamingConvention());          // Employees -> employees, DepartmentId -> department_id
+
 // DI lifetimes:
-//   AddSingleton -> ONE instance for the whole app        (our in-memory "DB" must survive between requests)
-//   AddScoped    -> one instance PER HTTP REQUEST          (typical for EF Core DbContext / real services)
+//   AddSingleton -> ONE instance for the whole app        (stateless, thread-safe helpers like the clock)
+//   AddScoped    -> one instance PER HTTP REQUEST          (AppDbContext and everything that uses it)
 //   AddTransient -> a NEW instance every time it's injected (small stateless helpers)
-builder.Services.AddSingleton<HrDataStore>();  // the shared in-memory "DB" (one for the whole app)
+// RULE: a Singleton must never depend on a Scoped service ("captive dependency").
 builder.Services.AddSingleton<IClock,ClockImplementation>();
-builder.Services.AddSingleton<IEmployeeService, InMemoryEmployeeService>();
-builder.Services.AddSingleton<InMemoryDepartmentService>();
-// ONE department service instance, exposed through TWO interfaces (ISP):
+// SCOPED, not singleton: EfEmployeeService uses AppDbContext (scoped).
+builder.Services.AddScoped<IEmployeeService, EfEmployeeService>();
+builder.Services.AddScoped<EfDepartmentService>();
+// ONE department service instance PER REQUEST, exposed through TWO interfaces (ISP):
 //   IDepartmentService -> full CRUD (DepartmentsController)
 //   IDepartmentLookup  -> only "does it exist?" (EmployeesController)
-builder.Services.AddSingleton<IDepartmentService>(sp => sp.GetRequiredService<InMemoryDepartmentService>());
-builder.Services.AddSingleton<IDepartmentLookup>(sp => sp.GetRequiredService<InMemoryDepartmentService>());
-// Repositories + unit of work: stateless wrappers around the singleton store -> Singleton is safe.
-// With EF Core they wrap a Scoped DbContext, so they (and the use case below) must become Scoped.
-builder.Services.AddSingleton<IEmployeeRepository, InMemoryEmployeeRepository>();
-builder.Services.AddSingleton<IDepartmentRepository, InMemoryDepartmentRepository>();
-builder.Services.AddSingleton<IUnitOfWork, InMemoryUnitOfWork>();
+builder.Services.AddScoped<IDepartmentService>(sp => sp.GetRequiredService<EfDepartmentService>());
+builder.Services.AddScoped<IDepartmentLookup>(sp => sp.GetRequiredService<EfDepartmentService>());
+// Repositories + unit of work wrap the Scoped AppDbContext, so they (and the use case) are Scoped too.
+// All of them get the SAME AppDbContext inside one request -> the unit of work saves what the repositories loaded.
+builder.Services.AddScoped<IEmployeeRepository, EfEmployeeRepository>();
+builder.Services.AddScoped<IDepartmentRepository, EfDepartmentRepository>();
+builder.Services.AddScoped<IUnitOfWork, EfUnitOfWork>();
 // Use case: depends only on the repositories + unit of work above.
-builder.Services.AddSingleton<TransferEmployeeUseCase>();
+builder.Services.AddScoped<TransferEmployeeUseCase>();
 builder.Services.AddScoped<TimingFilter>();    // needed for [ServiceFilter(typeof(TimingFilter))]
 
 var app = builder.Build();
