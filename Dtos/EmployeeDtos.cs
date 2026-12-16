@@ -12,8 +12,7 @@ public record CreateEmployeeRequest(
     [Required, StringLength(50, MinimumLength = 2)]
     string Name,
     [Required, EmailAddress] string Email,
-    [Required]
-    int DepartmentId,
+    [Required] int DepartmentId,
     [Range(1_000, 1_000_000)] decimal Salary);
 
 public record UpdateEmployeeRequest(
@@ -45,9 +44,10 @@ public record EmployeeResponse(
     int DepartmentId,
     decimal Salary,
     DateOnly HiredOn);
+
 public record CountResponse(int Count);
 
-public record PagedResponse<T>(int Total, IReadOnlyList<T> Items, int Page, int PageSize)
+public record PagedResponse<T>(IReadOnlyList<T> Items, int Total, int Page, int PageSize)
 {
     public int TotalPages => (int)Math.Ceiling(Total / (double)PageSize);
 }
