@@ -1,6 +1,5 @@
-using HrApi.ApiKeyFilterN;
 using HrApi.Data;
-using HrApi.TimingFilterN;
+using HrApi.Filters;
 using HrApi.Repositories;
 using HrApi.Services;
 using HrApi.UseCases.Transfer;
@@ -16,7 +15,8 @@ using Microsoft.EntityFrameworkCore;
 var builder = WebApplication.CreateBuilder(args);
 
 // ---------- 1. SERVICES ----------
-builder.Services.AddControllers();             // finds every class that inherits ControllerBase
+builder.Services.AddControllers(o => o.Filters.AddService<ApiKeyFilter>());   // finds every class that inherits ControllerBase
+                                                                              // + API key check on EVERY controller action
 builder.Services.AddOpenApi();                 // generates /openapi/v1.json describing the API
 builder.Services.AddProblemDetails();          // standard JSON shape for errors
 
@@ -51,7 +51,7 @@ builder.Services.AddScoped<IUnitOfWork, EfUnitOfWork>();
 // Use case: depends only on the repositories + unit of work above.
 builder.Services.AddScoped<TransferEmployeeUseCase>();
 builder.Services.AddScoped<TimingFilter>();    // needed for [ServiceFilter(typeof(TimingFilter))]
-builder.Services.AddControllers(o => o.Filters.AddService<ApiKeyFilter>());
+builder.Services.AddScoped<ApiKeyFilter>();    // AddService<ApiKeyFilter> asks DI for it -> must be registered
 
 var app = builder.Build();
 

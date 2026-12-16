@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using Microsoft.AspNetCore.Mvc.Filters;
  
-namespace HrApi.TimingFilterN;
+namespace HrApi.Filters;
 
 // ACTION FILTER: code that runs BEFORE and AFTER a controller action.
 // Filters are one of the main reasons people choose controllers: put [ServiceFilter(typeof(TimingFilter))]

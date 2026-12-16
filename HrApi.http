@@ -1,12 +1,14 @@
 ### Click "Send Request" above each block (VS Code REST Client / Rider / Visual Studio)
 @HrApi_HostAddress = http://localhost:5206
+@ApiKey = Admin@123
 
 ### Get all employees
 GET {{HrApi_HostAddress}}/api/employees
-Secrit-Api-Key: Admin@123
+X-Api-Key: {{ApiKey}}
 
 ### Create an employee
 POST {{HrApi_HostAddress}}/api/employees
+X-Api-Key: {{ApiKey}}
 Content-Type: application/json
 
 { "name": "Mona", "email": "mona@corp.com", "DepartmentId": "1", "salary": 14000 }
@@ -14,72 +16,87 @@ Content-Type: application/json
 
 ### List (filter + paging)
 GET {{HrApi_HostAddress}}/api/employees?department=mobile&page=1&pageSize=10
+X-Api-Key: {{ApiKey}}
 
 ### Bad paging -> 400
 GET {{HrApi_HostAddress}}/api/employees?page=0
+X-Api-Key: {{ApiKey}}
 
 ### Search by name
 GET {{HrApi_HostAddress}}/api/employees?search=a&pageSize=2
+X-Api-Key: {{ApiKey}}
 
 ### Get one
 GET {{HrApi_HostAddress}}/api/employees/1
+X-Api-Key: {{ApiKey}}
 
 ### Not found -> 404
 GET {{HrApi_HostAddress}}/api/employees/999
+X-Api-Key: {{ApiKey}}
 
 ### Route constraint: "abc" is not an int -> 404
 GET {{HrApi_HostAddress}}/api/employees/abc
+X-Api-Key: {{ApiKey}}
 
 ### Create -> 201 + Location header
 POST {{HrApi_HostAddress}}/api/employees
+X-Api-Key: {{ApiKey}}
 Content-Type: application/json
 
 { "name": "Mona", "email": "mona@corp.com", "department": "Design", "salary": 14000 }
 
 ### Create invalid -> automatic 400 (validation)
 POST {{HrApi_HostAddress}}/api/employees
+X-Api-Key: {{ApiKey}}
 Content-Type: application/json
 
 { "name": "M", "email": "not-an-email", "department": "", "salary": 5 }
 
 ### Duplicate email -> 409
 POST {{HrApi_HostAddress}}/api/employees
+X-Api-Key: {{ApiKey}}
 Content-Type: application/json
 
 { "name": "Ali Two", "email": "ali@corp.com", "department": "Mobile", "salary": 9000 }
 
 ### Update
 PUT {{HrApi_HostAddress}}/api/employees/2
+X-Api-Key: {{ApiKey}}
 Content-Type: application/json
 
-{ "name": "Sara Ahmed", "department": "HR", "salary": 13000 }
+{ "name": "Sara Ahmed","Number":"", "DepartmentId": 1, "salary": 1000 }
 
 ### Promote (custom action)
 POST {{HrApi_HostAddress}}/api/employees/1/promote
+X-Api-Key: {{ApiKey}}
 Content-Type: application/json
 
 { "raisePercent": 10, "newDepartmentId": 2 }
 
 ### Promote above 50% -> 422 (business rule in the service)
 POST {{HrApi_HostAddress}}/api/employees/1/promote
+X-Api-Key: {{ApiKey}}
 Content-Type: application/json
 
 { "raisePercent": 60 }
 
 ### Promote a resigned employee (Khaled) -> 409 (Employee.CanChangeJob)
 POST {{HrApi_HostAddress}}/api/employees/5/promote
+X-Api-Key: {{ApiKey}}
 Content-Type: application/json
 
 { "raisePercent": 10 }
 
 ### Promote Ali +50% into Hr: 22,500 > Hr max 20,000 -> 422 (Department.AcceptsSalary)
 POST {{HrApi_HostAddress}}/api/employees/1/promote
+X-Api-Key: {{ApiKey}}
 Content-Type: application/json
 
 { "raisePercent": 50, "newDepartmentId": 1 }
 
 ### Promote Sara into Mobile (2/2 full) -> 409 (Department.HasFreeSeat)
 POST {{HrApi_HostAddress}}/api/employees/2/promote
+X-Api-Key: {{ApiKey}}
 Content-Type: application/json
 
 { "raisePercent": 10, "newDepartmentId": 3 }
@@ -89,102 +106,136 @@ Content-Type: application/json
 
 ### Transfer Ali (Mobile) -> Backend -> 200
 POST {{HrApi_HostAddress}}/api/employees/1/transfer
+X-Api-Key: {{ApiKey}}
 Content-Type: application/json
 
 { "departmentId": 2, "newSalary": 20000 }
 
 ### Bad shape (salary too small) -> automatic 400
 POST {{HrApi_HostAddress}}/api/employees/1/transfer
+X-Api-Key: {{ApiKey}}
 Content-Type: application/json
 
 { "departmentId": 2, "newSalary": 5 }
 
 ### Department does not exist -> 400
 POST {{HrApi_HostAddress}}/api/employees/1/transfer
+X-Api-Key: {{ApiKey}}
 Content-Type: application/json
 
 { "departmentId": 99, "newSalary": 20000 }
 
 ### Employee does not exist -> 404
 POST {{HrApi_HostAddress}}/api/employees/999/transfer
+X-Api-Key: {{ApiKey}}
 Content-Type: application/json
 
 { "departmentId": 2, "newSalary": 20000 }
 
 ### Khaled resigned -> 409
 POST {{HrApi_HostAddress}}/api/employees/5/transfer
+X-Api-Key: {{ApiKey}}
 Content-Type: application/json
 
 { "departmentId": 2, "newSalary": 20000 }
 
 ### Sara is already in Hr -> 422
 POST {{HrApi_HostAddress}}/api/employees/2/transfer
+X-Api-Key: {{ApiKey}}
 Content-Type: application/json
 
 { "departmentId": 1, "newSalary": 15000 }
 
 ### 50,000 is outside Backend's 15k-30k band -> 422
 POST {{HrApi_HostAddress}}/api/employees/2/transfer
+X-Api-Key: {{ApiKey}}
 Content-Type: application/json
 
 { "departmentId": 2, "newSalary": 50000 }
 
 ### Mobile is full (2/2) -> 409   (restart the API first if you moved Ali out of Mobile)
 POST {{HrApi_HostAddress}}/api/employees/2/transfer
+X-Api-Key: {{ApiKey}}
 Content-Type: application/json
 
 { "departmentId": 3, "newSalary": 15000 }
 
 ### Delete -> 204
 DELETE {{HrApi_HostAddress}}/api/employees/3
+X-Api-Key: {{ApiKey}}
 
 ### Binding sources
 GET {{HrApi_HostAddress}}/api/employees/whoami?lang=ar
+X-Api-Key: {{ApiKey}}
 X-Client-Version: 2.4.1
 
 ### Unhandled exception -> 500 ProblemDetails
 GET {{HrApi_HostAddress}}/api/employees/boom
+X-Api-Key: {{ApiKey}}
 
 ### OpenAPI document
 GET {{HrApi_HostAddress}}/openapi/v1.json
+X-Api-Key: {{ApiKey}}
 
 ### ================= DEPARTMENTS (/api/departments) =================
 
 ### List departments (with employee count)
 GET {{HrApi_HostAddress}}/api/departments
+X-Api-Key: {{ApiKey}}
 
 ### Get one
 GET {{HrApi_HostAddress}}/api/departments/2
+X-Api-Key: {{ApiKey}}
 
 ### Not found -> 404
 GET {{HrApi_HostAddress}}/api/departments/999
+X-Api-Key: {{ApiKey}}
 
 ### Create -> 201 + Location header
 POST {{HrApi_HostAddress}}/api/departments
+X-Api-Key: {{ApiKey}}
 Content-Type: application/json
 
 { "name": "Design" }
 
 ### Create invalid -> automatic 400 (validation)
 POST {{HrApi_HostAddress}}/api/departments
+X-Api-Key: {{ApiKey}}
 Content-Type: application/json
 
 { "name": "D" }
 
 ### Duplicate name (case-insensitive) -> 409
 POST {{HrApi_HostAddress}}/api/departments
+X-Api-Key: {{ApiKey}}
 Content-Type: application/json
 
 { "name": "backend" }
 
 ### Rename
 PUT {{HrApi_HostAddress}}/api/departments/2
+X-Api-Key: {{ApiKey}}
 Content-Type: application/json
 
 { "name": "Platform" }
 
 ### Delete a department that still has employees -> 409
 DELETE {{HrApi_HostAddress}}/api/departments/3
+X-Api-Key: {{ApiKey}}
 
 ### Delete an empty department -> 204 (create "Design" first, it gets id 4)
 DELETE {{HrApi_HostAddress}}/api/departments/4
+X-Api-Key: {{ApiKey}}
+
+### ================= API KEY (MVC filter) =================
+
+### No key -> 401
+GET {{HrApi_HostAddress}}/api/employees
+
+### Wrong key -> 401
+GET {{HrApi_HostAddress}}/api/employees
+X-Api-Key: wrong
+
+### Correct key -> 200
+GET {{HrApi_HostAddress}}/api/employees
+X-Api-Key: {{ApiKey}}

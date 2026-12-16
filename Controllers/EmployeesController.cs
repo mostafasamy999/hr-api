@@ -1,6 +1,5 @@
-using HrApi.ApiKeyFilterN;
 using HrApi.Dtos;
-using HrApi.TimingFilterN;
+using HrApi.Filters;
 using HrApi.Services;
 using HrApi.UseCases.Transfer;
 using Microsoft.AspNetCore.Mvc;
@@ -25,7 +24,6 @@ namespace HrApi.Controllers;
 [Route("api/[controller]")]
 [Produces("application/json")]
 [ServiceFilter(typeof(TimingFilter))] // runs before/after EVERY action in this class
-[ServiceFilter(typeof(ApiKeyFilter))] // runs before/after EVERY action in this class
 public class EmployeesController(
     IEmployeeService service,
     IDepartmentLookup departments, // only the small interface it needs (ISP)
