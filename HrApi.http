@@ -3,6 +3,7 @@
 
 ### Get all employees
 GET {{HrApi_HostAddress}}/api/employees
+Secrit-Api-Key: Admin@123
 
 ### Create an employee
 POST {{HrApi_HostAddress}}/api/employees

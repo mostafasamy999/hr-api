@@ -1,5 +1,6 @@
+using HrApi.ApiKeyFilterN;
 using HrApi.Data;
-using HrApi.Filters;
+using HrApi.TimingFilterN;
 using HrApi.Repositories;
 using HrApi.Services;
 using HrApi.UseCases.Transfer;
@@ -50,6 +51,7 @@ builder.Services.AddScoped<IUnitOfWork, EfUnitOfWork>();
 // Use case: depends only on the repositories + unit of work above.
 builder.Services.AddScoped<TransferEmployeeUseCase>();
 builder.Services.AddScoped<TimingFilter>();    // needed for [ServiceFilter(typeof(TimingFilter))]
+builder.Services.AddControllers(o => o.Filters.AddService<ApiKeyFilter>());
 
 var app = builder.Build();
 

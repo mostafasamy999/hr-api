@@ -1,6 +1,6 @@
 using HrApi.Dtos;
-using HrApi.Filters;
 using HrApi.Services;
+using HrApi.TimingFilterN;
 using Microsoft.AspNetCore.Mvc;
 
 namespace HrApi.Controllers;
