@@ -33,7 +33,7 @@ public class EfEmployeeService(AppDbContext db, IClock clock) : IEmployeeService
             .Select(e => e.ToResponse())
             .ToListAsync(ct);
 
-        return new PagedResponse<EmployeeResponse>(total, items, q.Page, q.PageSize);
+        return new PagedResponse<EmployeeResponse>(items,total, q.Page, q.PageSize);
     }
 
     public async Task<EmployeeResponse?> GetByIdAsync(int id, CancellationToken ct)
